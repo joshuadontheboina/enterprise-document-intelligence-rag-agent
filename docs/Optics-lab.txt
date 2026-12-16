@@ -1,0 +1,8 @@
+Optics lab | Sample experiment log
+Fibre transmission measurements
+
+The laser wavelength was 650 nm during the transmission test.
+The fibre length was 25 metres.
+The input power was 2.0 mW and the measured output power was 1.6 mW.
+The calculated transmission efficiency was 80 percent.
+The team repeated each measurement three times.
