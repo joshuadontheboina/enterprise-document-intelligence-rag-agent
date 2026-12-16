@@ -1,6 +1,6 @@
 # Atlas | Document intelligence and retrieval-augmented generation
 
-[Try the browser demo](https://joshuadontheboina.github.io/enterprise-document-intelligence-rag-agent/) · [Interview walkthrough](INTERVIEW.md) · [Deploy the backend](DEPLOY.md)
+[Try the browser demo](https://joshuadontheboina.github.io/enterprise-document-intelligence-rag-agent/) · [Deploy the backend](DEPLOY.md)
 
 Open **Try an optics lab report** and ask **How long was the optical cable?** The sample says “The fibre length was 25 metres.” MiniLM compares the meanings of the two sentences. Expand the result to check the original passage. Try **Summarize this document** for highlights, then ask a question about Jupiter to test an unrelated query.
 
