@@ -8,19 +8,19 @@ Use this as a rehearsal after running the project. Describe your own work accura
 >
 > The application has two paths. During ingestion, FastAPI extracts the text page by page, LangChain splits it into overlapping passages, and the backend stores each passage with its vector and page number in PostgreSQL. During a query, the backend represents the question in the same vector space and ranks passages by cosine similarity.
 >
-> I use LangGraph to make the decision points explicit. If the retrieved context looks too weak, the workflow stops. Otherwise, in semantic mode a chat model returns claims with source numbers and quotes. The backend checks that the source exists and the quote occurs in that passage. React displays the passage with the quote highlighted.
+> I use LangGraph to make the decision points explicit. If the retrieved context looks too weak, the workflow stops. Otherwise, in optional OpenAI mode a chat model returns claims with source numbers and quotes. The backend checks that the source exists and the quote occurs in that passage. React displays the passage with the quote highlighted.
 >
-> I can demonstrate this offline with a simpler word-matching mode. It found the receipt deadline but missed the phrase “expense vouchers.” That example shows why I included semantic embeddings and why I would evaluate paraphrases separately. For larger document collections, the first bottleneck I would investigate is the exact vector scan.
+> The early word-matching version missed “expense vouchers” when the policy said “travel receipts.” With MiniLM, the same test finds the correct passage. The public demo runs embeddings in the browser. The full-stack version uses PostgreSQL with pgvector and LangGraph. OpenAI generation is optional.
 
 ## Three-minute live demo
 
 | Time | Action | What to explain |
 | --- | --- | --- |
-| 0–30 seconds | Start with the app already running. Point out Local demo. Load the sample policy. | Indexing happens once per file and embedding model. |
-| 30–70 seconds | Ask “When should I submit travel receipts?” Open the evidence. | Trace 14 calendar days to page 1. Show the original passage. |
+| 0–30 seconds | Load the sample optics report. | Point out whether inference runs in the browser or on the server. |
+| 30–70 seconds | Ask “How long was the optical cable?” | Show the quote “The fibre length was 25 metres.” Explain the paraphrase. |
 | 70–105 seconds | Upload the lab handbook. Repeat the question with only that file selected. | A document filter changes the candidate set. Insufficient evidence is an expected answer. |
-| 105–135 seconds | Choose All documents. Ask “How long do I have to file expense vouchers?” | Explain why word matching misses the paraphrase. Do not promise the LLM will fix every miss. |
-| 135–180 seconds | Open /docs, then rag.py and storage.py. | Show the query schema, conditional graph edges and SQL dot product. |
+| 105–135 seconds | Select the optics report. Ask for a summary. | Show the highlights. Explain extractive summaries and how they can miss a detail. |
+| 135–180 seconds | Open rag.py and storage.py on GitHub. | Explain how the server uses graph routing and pgvector, and why the Pages demo runs a separate JS implementation. |
 
 If Wi-Fi fails, use a previously built demo image. Rehearse before the interview. If the sample is already indexed, select it in the library. Keep the terminal open with test output.
 
@@ -32,7 +32,7 @@ If Wi-Fi fails, use a previously built demo image. Rehearse before the interview
 
 **2. Why use RAG instead of fine-tuning?** A change to the travel policy can be reflected by indexing revised text without training a model. Fine-tuning can shape style or behavior. It does not by itself provide a source passage. Atlas currently keeps both revisions if the bytes change, so version control is future work.
 
-**3. What exactly is an embedding?** A vector of numbers representing an input. Learned embeddings aim to place related meanings near one another. The offline version hashes unique words into 512 buckets, so it loses order and can have collisions. It has no learned understanding of synonyms.
+**3. What exactly is an embedding?** A vector of numbers representing an input. MiniLM maps each passage to 384 coordinates. Pooling averages the token representations while ignoring padding. Normalization makes cosine comparison straightforward. The optional demo baseline hashes words into 512 buckets.
 
 **4. Explain cosine similarity on a whiteboard.** Divide the dot product by the product of the two vector lengths. For a question (3,4) and passage (0,5), the dot product is 20 and both lengths are 5. Similarity is 0.8. Normalizing once gives (0.6,0.8) and (0,1), whose dot product is also 0.8. The score is not an 80% probability of correctness.
 
@@ -50,11 +50,11 @@ If Wi-Fi fails, use a previously built demo image. Rehearse before the interview
 
 **10. Why FastAPI?** Typed request models validate inputs and generate interactive API docs. Uploads use multipart form data. Queries use JSON. Synchronous handlers suit the current blocking database and model calls. For heavy ingestion I would return a job ID and process it in a worker.
 
-**11. Explain your tables.** documents stores id, filename, digest and model. chunks stores document ID, ordinal, page, passage and embedding. The composite key orders passages within a file. A foreign key links each passage to its document. Inserting both in one transaction prevents partially stored documents.
+**11. Explain your tables.** atlas_files stores id, filename, digest and model. atlas_parts stores document ID, ordinal, page, passage and embedding. The composite key orders passages within a file. A foreign key links each passage to its document. Inserting both in one transaction prevents partially stored documents.
 
-**12. What if two uploads arrive together?** A digest check saves embedding costs on ordinary duplicates. Two concurrent requests can both pass that check. The unique digest-model constraint lets only one commit the insert. The other returns 409. Both can still incur embedding cost. A job reservation would help.
+**12. What if two uploads arrive together?** A digest check saves embedding costs on ordinary duplicates. Two concurrent requests can both pass that check. The unique collection-digest-model constraint lets only one commit the insert. The other returns 409. Both can still incur embedding cost. A job reservation would help.
 
-**13. Where is vector search implemented?** In storage.search PostgreSQL pairs array elements with unnest, sums their products and orders results descending. With N candidate passages of dimension d, scoring takes O(Nd). This implementation uses PostgreSQL arrays. It does not have a pgvector index.
+**13. Where is vector search implemented?** In storage.search PostgreSQL computes one minus the pgvector cosine distance for the selected collection and model. Scoring N candidate passages of dimension d takes O(Nd). The Pages version performs cosine comparisons in JavaScript.
 
 **14. Why PostgreSQL?** One transaction can keep metadata and vectors consistent. For millions of passages, benchmark indexed approximate search with pgvector against exact search. HNSW can reduce query latency at a memory and indexing cost and may miss exact neighbors.
 
@@ -74,7 +74,7 @@ If Wi-Fi fails, use a previously built demo image. Rehearse before the interview
 
 **21. How would you measure quality?** Label relevant passages and questions with no answer. Measure hit@k as the fraction of answerable questions with a relevant top-k passage. Measure recall@k as the fraction of all relevant passages retrieved per question. Separately score unsupported claims, false answers on unanswerable questions, p95 latency and cost per query.
 
-**22. What results can you defend?** The offline sample check found four expected quotes, correctly declined two unrelated questions and missed one paraphrase. Seven hand-written examples are a smoke check. Never present 6/7 as a production accuracy score. The automated suite checks behavior, including simulated provider responses. Live model quality remains unmeasured.
+**22. What results can you defend?** The local MiniLM backend returned the correct quotes for five questions and declined two unrelated questions. The earlier word-matching baseline missed the voucher paraphrase. Seven cases cannot establish general accuracy. Run evaluate.py yourself before citing the result. Live OpenAI quality is unmeasured.
 
 **23. What would make it enterprise-ready?** Start with identity and document-level access filters, then retention and audit requirements, safe parsing, worker queues, monitoring, backups and load tests. A user-selected document ID is a search preference. It provides no authorization.
 

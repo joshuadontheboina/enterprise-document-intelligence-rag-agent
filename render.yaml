@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: atlas-document-search
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: RAG_MODE
+        value: local
+      - key: SECURE_COOKIE
+        value: "1"
+      - key: ATLAS_PASSCODE
+        sync: false

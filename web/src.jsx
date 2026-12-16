@@ -15,7 +15,14 @@ import {
 import "./style.css";
 
 async function api(url, options) {
-  const res = await fetch(url, options);
+  const headers = new Headers(options?.headers);
+  const code = sessionStorage.getItem("atlas-code");
+  if (code) headers.set("x-atlas-code", code);
+  const res = await fetch(url, { ...options, headers });
+  if (res.status === 401) {
+    sessionStorage.removeItem("atlas-code");
+    throw Error("Access code required");
+  }
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
     throw Error(
@@ -57,8 +64,8 @@ function App() {
     try {
       if (!file.name)
         file = new File(
-          [await (await fetch("/Travel-policy.txt")).blob()],
-          "Travel-policy.txt",
+          [await (await fetch("./Optics-lab.txt")).blob()],
+          "Optics-lab.txt",
         );
       const body = new FormData();
       body.append("file", file);
@@ -66,6 +73,19 @@ function App() {
       await refresh();
       scope(data.id);
       setQuestion("");
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy("");
+    }
+  }
+  async function clearLibrary() {
+    setBusy("Clearing library");
+    try {
+      await api("/api/documents", { method: "DELETE" });
+      scope(null);
+      setQuestion("");
+      await refresh();
     } catch (e) {
       setError(e.message);
     } finally {
@@ -94,9 +114,41 @@ function App() {
       setBusy("");
     }
   }
+  if (error === "Access code required")
+    return (
+      <article>
+        <h1>Open Atlas</h1>
+        <p>This workspace requires a demo access code.</p>
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            sessionStorage.setItem(
+              "atlas-code",
+              e.currentTarget.elements.code.value,
+            );
+            try {
+              await refresh();
+              setError("");
+            } catch (err) {
+              setError(err.message);
+              e.target.reset();
+            }
+          }}
+        >
+          <input
+            type="password"
+            required
+            name="code"
+            aria-label="Access code"
+            placeholder="Access code"
+          />
+          <button className="sample">Open library</button>
+        </form>
+      </article>
+    );
   const selected = docs.find((d) => d.id === doc);
   const sample = docs.some(
-    (d) => d.name === "Travel-policy.txt" && (!doc || d.id === doc),
+    (d) => d.name === "Optics-lab.txt" && (!doc || d.id === doc),
   );
   return (
     <>
@@ -105,7 +157,7 @@ function App() {
           <Layers size={27} />
           Atlas
         </strong>
-        <span>Document intelligence</span>
+        <span>Document intelligence · Joshua Dontheboina</span>
         <small>{mode || "Connecting…"}</small>
       </header>
       <main>
@@ -133,7 +185,7 @@ function App() {
               upload(e.dataTransfer.files[0]);
             }}
           >
-            <Upload size={19} /> Upload document
+            <Upload size={19} /> Open document
             <small>PDF, TXT or MD · Up to 5 MB</small>
           </button>
           {!docs.length ? (
@@ -143,7 +195,7 @@ function App() {
               onClick={() => upload({})}
             >
               <Plus size={16} />
-              Try a sample policy
+              Try an optics lab report
             </button>
           ) : (
             [{ id: null, name: "All documents" }, ...docs].map((d) => (
@@ -166,6 +218,19 @@ function App() {
               </button>
             ))
           )}
+          {docs.length > 0 && (
+            <button disabled={!!busy} className="sample" onClick={clearLibrary}>
+              Clear my library
+            </button>
+          )}
+          <a
+            className="repo"
+            target="_blank"
+            rel="noreferrer"
+            href="https://github.com/joshuadontheboina/enterprise-document-intelligence-rag-agent"
+          >
+            View source on GitHub ↗
+          </a>
         </aside>
         <article>
           {!result && (
@@ -184,7 +249,7 @@ function App() {
               <p>
                 {docs.length
                   ? "Choose a source, ask a question and check the original passage."
-                  : "Upload a document or try the sample travel policy to get started."}
+                  : "Open a document or try the sample optics report to get started."}
               </p>
             </div>
           )}
@@ -193,9 +258,14 @@ function App() {
               <h2>{result.question}</h2>
               <h3>
                 <Layers size={19} />{" "}
-                {mode === "Local demo" ? "Extracted answer" : "Answer"}
+                {/summari|summary|overview|key points/i.test(result.question)
+                  ? "Report highlights"
+                  : mode === "OpenAI"
+                    ? "Answer"
+                    : "Closest passage"}
               </h3>
               <p className="answer">{result.answer}</p>
+              {result.note && <small>{result.note}</small>}
               {!!result.sources.length && (
                 <h4>
                   <BookOpen size={16} /> Evidence
@@ -250,11 +320,17 @@ function App() {
             )}
             {error && <p className="error">{error}</p>}
           </div>
-          {sample && !result && (
+          {docs.length > 0 && !result && (
             <div className="ideas">
               {[
-                "When should I submit travel receipts?",
-                "What is the daily meal allowance?",
+                "Summarize this document",
+                ...(sample
+                  ? [
+                      "What was the laser wavelength?",
+                      "What was the transmission efficiency?",
+                      "How long was the optical cable?",
+                    ]
+                  : []),
               ].map((q) => (
                 <button
                   key={q}
@@ -270,9 +346,9 @@ function App() {
             </div>
           )}
           <small>
-            {mode === "Semantic"
+            {mode === "OpenAI"
               ? "OpenAI processes uploaded text and questions. Verify answers against the sources."
-              : "Local demo uses matching words and quotes sentences. Verify the highlighted text."}
+              : "Private browser library · Server stores text for up to 24 hours before cleanup on the next library visit. Use sample files."}
           </small>
         </article>
       </main>

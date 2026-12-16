@@ -7,7 +7,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:17-alpine
+        image: pgvector/pgvector:pg17
         env:
           POSTGRES_USER: atlas
           POSTGRES_PASSWORD: ci_only
@@ -21,5 +21,6 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install -r requirements-dev.txt
+      - run: python encoder.py
       - run: python -m pytest -q
       - run: docker compose build

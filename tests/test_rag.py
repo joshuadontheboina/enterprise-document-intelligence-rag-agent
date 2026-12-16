@@ -45,7 +45,9 @@ def test_threshold_skips_generation(monkeypatch):
     monkeypatch.setattr(rag.storage, "search", lambda *args: [{"score": 0.001}])
     monkeypatch.setattr(rag, "generate", lambda *_: pytest.fail("Should not call LLM"))
     assert (
-        rag.agent.invoke({"question": "Q", "doc": None, "k": 1})["result"]["status"]
+        rag.agent.invoke({"owner": "test", "question": "Q", "doc": None, "k": 1})[
+            "result"
+        ]["status"]
         == "insufficient_evidence"
     )
 

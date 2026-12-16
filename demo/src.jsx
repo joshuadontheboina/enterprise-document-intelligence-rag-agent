@@ -61,11 +61,24 @@ function App() {
       setBusy("");
     }
   }
+  async function clearLibrary() {
+    setBusy("Clearing library");
+    try {
+      await api("/api/documents", { method: "DELETE" });
+      scope(null);
+      setQuestion("");
+      await refresh();
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy("");
+    }
+  }
   async function ask(e) {
     e.preventDefault();
     if (busy || !question.trim()) return;
     setError("");
-    setBusy("Searching passages");
+    setBusy("Searching passages… The first search may take a moment");
     show(null);
     try {
       show({
@@ -155,6 +168,11 @@ function App() {
               </button>
             ))
           )}
+          {docs.length > 0 && (
+            <button disabled={!!busy} className="sample" onClick={clearLibrary}>
+              Clear my library
+            </button>
+          )}
           <a
             className="repo"
             target="_blank"
@@ -190,9 +208,14 @@ function App() {
               <h2>{result.question}</h2>
               <h3>
                 <Layers size={19} />{" "}
-                {mode === "Local demo" ? "Extracted answer" : "Answer"}
+                {/summari|summary|overview|key points/i.test(result.question)
+                  ? "Report highlights"
+                  : mode === "OpenAI"
+                    ? "Answer"
+                    : "Closest passage"}
               </h3>
               <p className="answer">{result.answer}</p>
+              {result.note && <small>{result.note}</small>}
               {!!result.sources.length && (
                 <h4>
                   <BookOpen size={16} /> Evidence
@@ -247,11 +270,17 @@ function App() {
             )}
             {error && <p className="error">{error}</p>}
           </div>
-          {sample && !result && (
+          {docs.length > 0 && !result && (
             <div className="ideas">
               {[
-                "What was the laser wavelength?",
-                "What was the transmission efficiency?",
+                "Summarize this document",
+                ...(sample
+                  ? [
+                      "What was the laser wavelength?",
+                      "What was the transmission efficiency?",
+                      "How long was the optical cable?",
+                    ]
+                  : []),
               ].map((q) => (
                 <button
                   key={q}
@@ -267,9 +296,9 @@ function App() {
             </div>
           )}
           <small>
-            {mode === "Semantic"
+            {mode === "OpenAI"
               ? "OpenAI processes uploaded text and questions. Verify answers against the sources."
-              : "Word matching · Files stay in this tab and clear on refresh."}
+              : "Files stay in this tab. First search downloads the model (about 35 MB). Check the quoted text."}
           </small>
         </article>
       </main>

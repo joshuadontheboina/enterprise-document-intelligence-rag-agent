@@ -1,7 +1,9 @@
-"""Run against a fresh sample-only demo, using Python's standard library."""
+"""Run against a fresh sample-only demo, using an isolated cookie jar."""
 
-import json
-from urllib.request import Request, urlopen
+import os
+from pathlib import Path
+
+import httpx
 
 cases = [
     ("When should I submit travel receipts?", "14 calendar days"),
@@ -15,19 +17,28 @@ cases = [
 
 if __name__ == "__main__":
     passed = 0
-    for question, expected in cases:
-        request = Request(
-            "http://127.0.0.1:8000/api/query",
-            data=json.dumps({"question": question}).encode(),
-            headers={"Content-Type": "application/json"},
-        )
-        with urlopen(request, timeout=120) as response:
-            result = json.load(response)
-        ok = (
-            result["status"] == "insufficient_evidence"
-            if expected is None
-            else any(expected in s["quote"] for s in result["sources"])
-        )
-        passed += int(ok)
-        print("PASS" if ok else "MISS", question, "→", result["answer"])
+    with httpx.Client(
+        trust_env=False,
+        base_url="http://127.0.0.1:8000/api/",
+        timeout=120,
+        headers={"X-Atlas-Code": os.getenv("ATLAS_PASSCODE", "")},
+    ) as client:
+        for name in ("Travel-policy.txt", "Lab-handbook.md"):
+            client.post(
+                "documents", files={"file": (name, Path("examples", name).read_bytes())}
+            ).raise_for_status()
+        for question, expected in cases:
+            result = (
+                client.post("query", json={"question": question})
+                .raise_for_status()
+                .json()
+            )
+            ok = (
+                result["status"] == "insufficient_evidence"
+                if expected is None
+                else any(expected in s["quote"] for s in result["sources"])
+            )
+            passed += int(ok)
+            print("PASS" if ok else "MISS", question, "→", result["answer"])
+        client.delete("documents").raise_for_status()
     print(f"{passed}/{len(cases)} expected evidence or abstentions")

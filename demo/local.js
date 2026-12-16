@@ -51,9 +51,13 @@ async function pages(file) {
   }
 }
 export async function api(url, options) {
+  if (options?.method === "DELETE") {
+    library.length = 0;
+    return { ok: true };
+  }
   if (!options)
     return {
-      mode: "Local demo",
+      mode: "Browser · MiniLM",
       documents: library.map(({ id, name, parts }) => ({
         id,
         name,
@@ -91,6 +95,60 @@ export async function api(url, options) {
   }
   const { doc, question } = JSON.parse(options.body),
     q = words(question);
+  const parts = library
+    .filter((d) => !doc || doc === d.id)
+    .flatMap((d) => d.parts);
+  const response = (sources, note) => ({
+    sources,
+    note,
+    answer: sources.map((s, i) => s.quote + " [" + (i + 1) + "]").join("\n"),
+  });
+  if (
+    /\b(summary|summari[sz]\w*|overview|key points|main points|tldr)\b/i.test(
+      question,
+    )
+  ) {
+    const chosen = [],
+      seen = new Set();
+    for (let i = 0; i < Math.min(8, parts.length); i++) {
+      const part =
+        parts[
+          Math.round(
+            (i * (parts.length - 1)) /
+              Math.max(1, Math.min(8, parts.length) - 1),
+          )
+        ];
+      const candidates = part.passage
+        .split(/(?<=[.!?])\s+|\n+/)
+        .map((t) => t.trim())
+        .filter((t) => t && !seen.has(t));
+      const sentences = candidates.filter(
+        (s) => s.split(/\s+/).length >= 4 && /[.!?]$/.test(s),
+      );
+      for (const quote of (sentences.length ? sentences : candidates).slice(
+        0,
+        parts.length === 1 ? 4 : 1,
+      )) {
+        chosen.push({ ...part, quote });
+        seen.add(quote);
+      }
+    }
+    if (chosen.length)
+      return response(
+        chosen.slice(0, 4),
+        "Selected excerpts from up to eight passages.",
+      );
+  }
+  let note = "MiniLM similarity search · Check the original passage.";
+  try {
+    const { find } = await import("./semantic.js");
+    const match = await find(question, parts);
+    if (match) return response([match], note);
+    note = "Low semantic similarity. Showing a keyword match.";
+  } catch (error) {
+    console.warn("MiniLM unavailable", error);
+    note = "The model could not load. Using word matches only.";
+  }
   const candidates = library
     .filter((d) => !doc || doc === d.id)
     .flatMap((d) => d.parts)
@@ -109,11 +167,12 @@ export async function api(url, options) {
         h.overlap >= Math.min(q.size, Math.max(1, Math.ceil(q.size * 0.5))),
     )
     .sort((a, b) => b.overlap - a.overlap || b.score - a.score);
-  if (!hits.length)
+  if (!hits.length || !q.size)
     return {
       answer:
         "I couldn't find enough evidence. Try words from the document or select a different file.",
       sources: [],
+      note: note.includes("could not load") ? note : "",
     };
-  return { answer: hits[0].quote + " [1]", sources: [hits[0]] };
+  return response([hits[0]], note);
 }

@@ -7,3 +7,6 @@ langchain-openai==1.8.10
 psycopg[binary]==3.3.10
 pypdf==6.21.4
 openai==3.71.0
+numpy==2.5.5
+onnxruntime==1.32.0
+tokenizers==0.22.2

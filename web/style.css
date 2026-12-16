@@ -265,3 +265,22 @@ mark {
     margin-top: 16px;
   }
 }
+.repo {
+  display: block;
+  text-align: center;
+  color: #096a5e;
+  font-size: 13px;
+  padding: 20px 0;
+  text-underline-offset: 4px;
+}
+.sample {
+  background: #0b6558;
+  color: white;
+}
+.sample svg {
+  color: inherit;
+}
+.sample:hover {
+  background: #06463d;
+  color: white;
+}

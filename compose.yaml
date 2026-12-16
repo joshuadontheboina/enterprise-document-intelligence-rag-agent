@@ -1,6 +1,6 @@
 services:
   db:
-    image: postgres:17-alpine
+    image: pgvector/pgvector:pg17
     environment:
       POSTGRES_USER: atlas
       POSTGRES_PASSWORD: local_only
@@ -15,7 +15,8 @@ services:
     build: .
     environment:
       DATABASE_URL: postgresql://atlas:local_only@db:5432/atlas
-      RAG_MODE: ${RAG_MODE:-demo}
+      RAG_MODE: ${RAG_MODE:-local}
+      ATLAS_PASSCODE: ${ATLAS_PASSCODE:-}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       CHAT_MODEL: ${CHAT_MODEL:-gpt-4o-mini}
       MIN_SCORE: ${MIN_SCORE:-0.32}

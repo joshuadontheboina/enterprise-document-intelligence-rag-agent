@@ -16,11 +16,12 @@ def client(monkeypatch):
         pytest.skip("Supply an isolated PostgreSQL test database")
     monkeypatch.setenv("RAG_MODE", "demo")
     monkeypatch.setattr(rag, "ONLINE", False)
+    monkeypatch.setattr(rag, "LOCAL", False)
     monkeypatch.setattr(rag, "MODEL", str(uuid4()))
     with TestClient(app) as c:
         yield c
     with storage.connect() as db:
-        db.execute("DELETE FROM documents WHERE model=%s", (rag.MODEL,))
+        db.execute("DELETE FROM atlas_files WHERE model=%s", (rag.MODEL,))
 
 
 def test_round_trip(client):
@@ -101,3 +102,14 @@ def test_semantic_path_with_provider_doubles(client, monkeypatch):
         "/api/query", json={"question": "Deadline for reimbursement?", "k": 1}
     ).json()
     assert result["answer"] == "Two weeks [1]"
+
+
+def test_access_code(client, monkeypatch):
+    monkeypatch.setenv("ATLAS_PASSCODE", "test-code")
+    assert client.get("/api/documents").status_code == 401
+    assert client.post("/api/query", json={"question": "hello"}).status_code == 401
+    assert client.delete("/api/documents").status_code == 401
+    assert (
+        client.get("/api/documents", headers={"x-atlas-code": "test-code"}).status_code
+        == 200
+    )

@@ -1,10 +1,12 @@
 {
   "private": true,
   "scripts": {
-    "build": "vite build"
+    "build": "vite build && node assets.mjs"
   },
   "dependencies": {
+    "@huggingface/tokenizers": "^0.2.0",
     "lucide-react": "0.543.0",
+    "onnxruntime-web": "^1.22.0",
     "pdfjs-dist": "5.4.624",
     "react": "^19.1.1",
     "react-dom": "^19.1.1",
